@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Berkeley Sync Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #7c3aed;
+            --primary-light: #f5f3ff;
+            --secondary: #a78bfa;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent: #10b981;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease; }
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: var(--bg); 
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .dashboard { 
+            width: 100%;
+            max-width: 1000px;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 24px;
+        }
+
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        h1 { font-size: 24px; font-weight: 600; color: var(--primary); margin: 0; }
+        .status-badge { background: var(--primary-light); color: var(--primary); padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+
+        .card { 
+            background: var(--card); 
+            border-radius: 16px; 
+            padding: 24px; 
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -2px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .card-title { font-size: 16px; font-weight: 600; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+        
+        /* Controles */
+        .controls-grid { display: flex; flex-direction: column; gap: 16px; }
+        
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover { background: var(--secondary); transform: translateY(-1px); }
+        button.secondary { background: var(--primary-light); color: var(--primary); }
+
+        .input-row { 
+            background: var(--bg);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .input-row label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-muted); }
+        
+        input {
+            border: 1px solid #cbd5e1;
+            padding: 8px;
+            border-radius: 6px;
+            font-family: inherit;
+            margin-right: 10px;
+        }
+
+        /* Painel de Resultados */
+        .result-group { margin-bottom: 24px; }
+        .result-item { 
+            display: flex; 
+            justify-content: space-between; 
+            padding: 10px 0; 
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 14px;
+        }
+        .val { font-weight: 600; color: var(--primary); }
+        
+        .clock-highlight {
+            background: var(--primary);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .clock-highlight span { font-size: 32px; font-weight: 600; display: block; }
+
+        .adjustment-chip { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: #fee2e2; color: #ef4444; }
+        .adjustment-chip.positive { background: #d1fae5; color: #10b981; }
+
+        .order-list { font-size: 13px; color: var(--text-muted); }
+        .order-step { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .step-num { width: 20px; height: 20px; background: var(--secondary); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <header>
+        <h1>Berkeley Sync Dashboard</h1>
+        <div class="status-badge">SISTEMAS DISTRIBUÍDOS</div>
+    </header>
+
+    <div class="controls-grid">
+        <div class="card">
+            <div class="card-title">⚙️ Configuração do Sistema</div>
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button onclick="definirServidor()">Iniciar Servidor</button>
+                <button class="secondary" onclick="adicionarCliente()">+ Adicionar Cliente</button>
+            </div>
+            
+            <div id="form-clientes">
+                </div>
+
+            <button id="btnEnviar" style="display:none; width: 100%; margin-top: 10px;" onclick="processarDados()">Transmitir Dados para Rede</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title">📊 Monitoramento em Tempo Real</div>
+        
+        <div class="result-group">
+            <div class="result-item"><span>Status do Servidor:</span> <span id="srv-hora" class="val">Inativo</span></div>
+        </div>
+
+        <div id="visual-results" style="display: none;">
+            <div class="clock-highlight">
+                <small>Consenso (Clock Lógico)</small>
+                <span id="res-medio">--:--:--</span>
+            </div>
+
+            <div class="result-group">
+                <div class="card-title" style="font-size: 14px;">Offsets de Sincronização</div>
+                <div id="ajustes-container"></div>
+            </div>
+
+            <div class="result-group">
+                <div class="card-title" style="font-size: 14px;">Sequência de Eventos</div>
+                <div id="ordem-lista" class="order-list"></div>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <button style="width: 100%;" onclick="sincronizar()">Executar Algoritmo de Berkeley</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let clientesCount = 0;
+    let horaServidorSeg = 0;
+
+    function definirServidor() {
+        const agora = new Date();
+        horaServidorSeg = (agora.getHours() * 3600) + (agora.getMinutes() * 60) + agora.getSeconds();
+        document.getElementById('srv-hora').innerText = agora.toLocaleTimeString();
+    }
+
+    function adicionarCliente() {
+        if (clientesCount < 3) {
+            clientesCount++;
+            const div = document.createElement('div');
+            div.className = 'input-group input-row';
+            div.innerHTML = `
+                <label>Node Cliente 0${clientesCount}</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="time" id="c${clientesCount}-local" step="1" title="Hora Local">
+                    <input type="time" id="c${clientesCount}-envio" step="1" title="Hora Envio">
+                </div>
+            `;
+            document.getElementById('form-clientes').appendChild(div);
+            if (clientesCount === 3) document.getElementById('btnEnviar').style.display = 'block';
+        }
+    }
+
+    function processarDados() {
+        document.getElementById('visual-results').style.display = 'block';
+    }
+
+    function paraSegundos(timeStr) {
+        if(!timeStr) return 0;
+        const [h, m, s] = timeStr.split(':').map(Number);
+        return (h * 3600) + (m * 60) + (s || 0);
+    }
+
+    function segundosParaHora(seg) {
+        const h = Math.floor(seg / 3600) % 24;
+        const m = Math.floor((seg % 3600) / 60);
+        const s = Math.floor(seg % 60);
+        return [h, m, s].map(v => v.toString().padStart(2, '0')).join(':');
+    }
+
+    function sincronizar() {
+        if (!horaServidorSeg) return alert("Inicie o servidor primeiro!");
+        processarDados();
+
+        let tempos = [horaServidorSeg];
+        let infoClientes = [];
+
+        for(let i=1; i<=3; i++) {
+            let hLocal = document.getElementById(`c${i}-local`).value;
+            let hEnvio = document.getElementById(`c${i}-envio`).value;
+            let seg = paraSegundos(hLocal);
+            tempos.push(seg);
+            infoClientes.push({ id: i, local: seg, envio: hEnvio || "00:00:00" });
+        }
+
+        const media = tempos.reduce((a, b) => a + b, 0) / tempos.length;
+        document.getElementById('res-medio').innerText = segundosParaHora(media);
+
+        // Renderizar Ajustes
+        const container = document.getElementById('ajustes-container');
+        let html = renderAjuste("Servidor Master", media - horaServidorSeg);
+        infoClientes.forEach(c => {
+            html += renderAjuste(`Cliente 0${c.id}`, media - c.local);
+        });
+        container.innerHTML = html;
+
+        // Ordem de Envio
+        const ordem = [...infoClientes].sort((a, b) => a.envio.localeCompare(b.envio));
+        const listaOrdem = document.getElementById('ordem-lista');
+        listaOrdem.innerHTML = '';
+        ordem.forEach((c, index) => {
+            listaOrdem.innerHTML += `
+                <div class="order-step">
+                    <div class="step-num">${index + 1}</div>
+                    <span>Mensagem recebida de <strong>Cliente 0${c.id}</strong> às ${c.envio}</span>
+                </div>`;
+        });
+    }
+
+    function renderAjuste(nome, valor) {
+        const classe = valor >= 0 ? 'positive' : '';
+        return `
+            <div class="result-item">
+                <span>${nome}</span>
+                <span class="adjustment-chip ${classe}">${valor > 0 ? '+' : ''}${valor.toFixed(1)}s</span>
+            </div>`;
+    }
+</script>
+
+</body>
+</html>
